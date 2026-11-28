@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { BottomNav } from "@/components/BottomNav";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { ConquistasListener } from "@/components/ConquistasListener";
+import { SplashScreen } from "@/components/SplashScreen";
 
 import appCss from "../styles.css?url";
 
@@ -82,6 +83,7 @@ function RootComponent() {
   const hideNav = HIDE_NAV_ON.has(location.pathname) || isFullscreen;
   return (
     <AuthProvider>
+      <SplashScreen />
       <div className={hideNav || isFullscreen ? "" : "pb-20"}>
         <Outlet />
       </div>
