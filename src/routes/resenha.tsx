@@ -3,28 +3,20 @@ import { useEffect, useRef, useState } from "react";
 import {
   Heart,
   MessageCircle,
-  Send,
-  Plus,
-  MoreVertical,
   Volume2,
   VolumeX,
   Loader2,
   Video as VideoIcon,
-  Flag,
   Camera,
-  Bookmark,
   Play,
-  Music2,
   AlertCircle,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useResenhaFeed, type ResenhaPost } from "@/hooks/useResenha";
-import { useFollow } from "@/hooks/useResenha";
 import { ResenhaUpload } from "@/components/ResenhaUpload";
 import { ResenhaComments } from "@/components/ResenhaComments";
 import { ReportDialog } from "@/components/ReportDialog";
-import { PostVoteButtons } from "@/components/PostVoteButtons";
 import { OverlayLayer, type Overlay } from "@/components/OverlayEditor";
 import { toast } from "sonner";
 
@@ -57,7 +49,6 @@ function ResenhaPage() {
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [soundHint, setSoundHint] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,7 +81,6 @@ function ResenhaPage() {
           <button
             onClick={() => {
               setMuted((m) => !m);
-              setSoundHint(false);
             }}
             aria-label={muted ? "Ativar som" : "Mudo"}
             className="text-white"
@@ -112,18 +102,6 @@ function ResenhaPage() {
           </button>
         </div>
       </header>
-
-      {muted && soundHint && posts.length > 0 && (
-        <button
-          onClick={() => {
-            setMuted(false);
-            setSoundHint(false);
-          }}
-          className="absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs font-semibold backdrop-blur"
-        >
-          <VolumeX className="h-4 w-4" /> Toque para ativar o som
-        </button>
-      )}
 
       {loading ? (
         <div className="flex h-full items-center justify-center">
@@ -155,7 +133,6 @@ function ResenhaPage() {
               muted={muted}
               onLike={() => toggleLike(post.id)}
               onComment={() => setCommentsFor(post.id)}
-              onReport={() => setReportFor(post.id)}
               currentUserId={user?.id}
             />
           ))}
@@ -216,7 +193,6 @@ function VideoSlide({
   muted,
   onLike,
   onComment,
-  onReport,
   currentUserId,
 }: {
   post: ResenhaPost;
@@ -226,11 +202,9 @@ function VideoSlide({
   muted: boolean;
   onLike: () => void;
   onComment: () => void;
-  onReport: () => void;
   currentUserId?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [captionExpanded, setCaptionExpanded] = useState(false);
@@ -240,7 +214,6 @@ function VideoSlide({
   const lastTapRef = useRef(0);
   const navigate = useNavigate();
   const isOwn = currentUserId === post.user_id;
-  const { isFollowing, toggle: toggleFollow } = useFollow(isOwn ? null : post.user_id);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const trimStart = Number(post.trim_start ?? 0);
@@ -290,25 +263,6 @@ function VideoSlide({
     v.addEventListener("timeupdate", onTime);
     return () => v.removeEventListener("timeupdate", onTime);
   }, [hasTrim, trimStart, trimEnd]);
-
-  const share = async () => {
-    const url = post.video_url;
-    const text = post.caption ? `${post.caption}\n\n${url}` : url;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Reels JemTech", text, url });
-        return;
-      } catch {
-        /* cancelado */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Link copiado!");
-    } catch {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-    }
-  };
 
   const goToProfile = () => {
     navigate({ to: "/atleta/$userId", params: { userId: post.user_id } });
@@ -407,83 +361,49 @@ function VideoSlide({
       )}
 
       {/* gradient bottom */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-      {/* author + caption */}
+      {/* autor + legenda */}
       <div className="absolute inset-x-0 bottom-24 z-10 flex flex-col gap-2 px-4 pb-2 pr-20">
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-          <button onClick={goToProfile} className="shrink-0">
-            <Avatar className="h-9 w-9 ring-1 ring-white/60">
-              <AvatarImage src={post.author?.avatar_url ?? undefined} />
-              <AvatarFallback className="bg-[#22c55e] text-black text-sm">
-                {(post.author?.display_name ?? "?").charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-          </button>
-          <button onClick={goToProfile} className="text-sm font-semibold">
-            {username}
-          </button>
-          {!isOwn && (
-            <>
-              <span className="text-white/60">•</span>
-              <button
-                onClick={toggleFollow}
-                className={`rounded-md border px-3 py-0.5 text-xs font-semibold transition ${
-                  isFollowing
-                    ? "border-white/40 text-white/80"
-                    : "border-white text-white"
-                }`}
-              >
-                {isFollowing ? "Seguindo" : "Seguir"}
-              </button>
-            </>
-          )}
-        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            goToProfile();
+          }}
+          className="flex items-center gap-2 self-start"
+        >
+          <Avatar className="h-9 w-9 ring-1 ring-white/60">
+            <AvatarImage src={post.author?.avatar_url ?? undefined} />
+            <AvatarFallback className="bg-[#22c55e] text-sm text-black">
+              {(post.author?.display_name ?? "?").charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <span className="text-sm font-semibold drop-shadow">{username}</span>
+        </button>
 
         {post.caption && (
           <div onClick={(e) => e.stopPropagation()}>
-            <p
-              className={`text-sm text-white/95 ${captionExpanded ? "" : "line-clamp-2"}`}
-            >
+            <p className={`text-sm text-white/95 drop-shadow ${captionExpanded ? "" : "line-clamp-2"}`}>
               {post.caption}
             </p>
             {post.caption.length > 80 && (
-              <button
-                onClick={() => setCaptionExpanded((v) => !v)}
-                className="text-xs text-white/60"
-              >
+              <button onClick={() => setCaptionExpanded((v) => !v)} className="text-xs text-white/60">
                 {captionExpanded ? "menos" : "mais"}
               </button>
             )}
           </div>
         )}
-
-        {hasMusic && (
-          <div className="flex items-center gap-1.5 text-xs text-white/90" onClick={(e) => e.stopPropagation()}>
-            <Music2 className="h-3 w-3 animate-spin [animation-duration:4s]" />
-            <span className="truncate">
-              {post.music_title} · {post.music_artist}
-            </span>
-          </div>
-        )}
-
-        <div onClick={(e) => e.stopPropagation()}>
-          <PostVoteButtons
-            postId={post.id}
-            cheiaCount={post.cheia_count ?? 0}
-            murchaCount={post.murcha_count ?? 0}
-          />
-        </div>
       </div>
 
-      {/* action rail — estilo IG (ícones flat, sem pílula) */}
-      <div className="absolute bottom-28 right-2 z-10 flex flex-col items-center gap-5">
+      {/* curtir + comentar */}
+      <div className="absolute bottom-28 right-3 z-10 flex flex-col items-center gap-6">
         <button
           onClick={(e) => {
             e.stopPropagation();
             onLike();
           }}
           className="flex flex-col items-center"
+          aria-label="Curtir"
         >
           <Heart
             className={`h-8 w-8 transition-transform ${
@@ -501,79 +421,10 @@ function VideoSlide({
             onComment();
           }}
           className="flex flex-col items-center"
+          aria-label="Comentar"
         >
           <MessageCircle className="h-8 w-8 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
           <span className="mt-0.5 text-xs font-semibold drop-shadow">{fmtCount(post.comments_count)}</span>
-        </button>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            share();
-          }}
-          className="flex flex-col items-center"
-        >
-          <Send className="h-8 w-8 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
-        </button>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            toast.info("Em breve: salvar reels 📌");
-          }}
-          className="flex flex-col items-center"
-        >
-          <Bookmark className="h-7 w-7 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
-        </button>
-
-        <div className="relative">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen((v) => !v);
-            }}
-            className="flex items-center justify-center"
-          >
-            <MoreVertical className="h-6 w-6 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
-          </button>
-          {menuOpen && (
-            <div
-              className="absolute right-0 top-8 z-20 w-40 overflow-hidden rounded-lg bg-background text-foreground shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (currentUserId === post.user_id) {
-                    toast.info("Não dá pra denunciar a si mesmo 😅");
-                    return;
-                  }
-                  onReport();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-muted"
-              >
-                <Flag className="h-4 w-4 text-destructive" /> Denunciar
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* avatar giratório estilo audio (link p/ perfil) */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            goToProfile();
-          }}
-          className="mt-1"
-        >
-          <div className="h-9 w-9 overflow-hidden rounded-md ring-1 ring-white/50">
-            <Avatar className="h-full w-full rounded-md">
-              <AvatarImage src={post.author?.avatar_url ?? undefined} className="rounded-md" />
-              <AvatarFallback className="rounded-md bg-[#22c55e] text-black text-xs">
-                {(post.author?.display_name ?? "?").charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-          </div>
         </button>
       </div>
 

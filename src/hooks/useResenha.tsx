@@ -89,8 +89,11 @@ export function useResenhaFeed() {
     );
     const likedSet = new Set((likesRes.data ?? []).map((l) => l.post_id));
 
+    // ignora posts cujo vídeo está em outro projeto Supabase (arquivos antigos que não existem mais)
+    const base = String(import.meta.env.VITE_SUPABASE_URL ?? "");
+    const validos = (postsData ?? []).filter((p) => !base || p.video_url.startsWith(base));
     setPosts(
-      (postsData ?? []).map((p) => ({
+      validos.map((p) => ({
         ...p,
         author: profileMap.get(p.user_id),
         liked_by_me: likedSet.has(p.id),

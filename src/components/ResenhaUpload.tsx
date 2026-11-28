@@ -117,11 +117,12 @@ export function ResenhaUpload({ open, onClose, onUploaded }: Props) {
     if (!user || !file) return;
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop() || "mp4";
+      if (file.size > 50 * 1024 * 1024) throw new Error("Vídeo maior que 50 MB. Escolha um menor ou corte ele.");
+      const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
       const path = `${user.id}/${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("resenha-videos")
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, file, { contentType: file.type || (ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : "video/mp4"), upsert: false });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from("resenha-videos").getPublicUrl(path);
 
