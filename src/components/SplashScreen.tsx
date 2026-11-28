@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const SEEN_KEY = "jt-splash-seen";
+const MAX_MS = 5200;
 
-/** Tela de abertura com a logo animada. Aparece uma vez por sessão do app. */
+/** Abertura com a logo 3D animada (vídeo). Aparece uma vez por sessão; toque pra pular. */
 export function SplashScreen() {
   const [visible, setVisible] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const close = () => {
+    setLeaving(true);
+    setTimeout(() => setVisible(false), 250);
+  };
 
   useEffect(() => {
     let seen = false;
@@ -18,33 +26,38 @@ export function SplashScreen() {
       setVisible(false);
       return;
     }
-    const t = setTimeout(() => setVisible(false), 2400);
+    const v = videoRef.current;
+    if (v) {
+      v.muted = false;
+      v.play().catch(() => {
+        // navegador bloqueou som automático: toca sem som
+        v.muted = true;
+        v.play().catch(() => close());
+      });
+    }
+    const t = setTimeout(close, MAX_MS);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!visible) return null;
 
   return (
     <div
-      aria-hidden="true"
-      className="splash-root fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#0a0f0d]"
-      style={{
-        backgroundImage:
-          "radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--neon) 14%, transparent), transparent 55%)",
-      }}
+      onClick={close}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#050806] transition-opacity duration-300"
+      style={{ opacity: leaving ? 0 : 1 }}
     >
-      <div className="splash-logo flex h-28 w-28 items-center justify-center rounded-[28px] bg-neon">
-        <span className="text-5xl font-black tracking-tight text-black">JT</span>
-      </div>
-      <h1 className="splash-text mt-6 text-3xl font-black tracking-tight text-white">
-        <span className="text-neon">JemTech</span> Sports
-      </h1>
-      <p className="splash-text mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
-        Seu racha organizado
-      </p>
-      <div className="mt-10 h-1 w-40 overflow-hidden rounded-full bg-white/10">
-        <div className="splash-bar h-full w-full rounded-full bg-neon" />
-      </div>
+      <video
+        ref={videoRef}
+        src="/splash.mp4"
+        poster="/splash-poster.jpg"
+        playsInline
+        preload="auto"
+        onEnded={close}
+        onError={close}
+        className="h-full w-full object-cover"
+      />
     </div>
   );
 }
