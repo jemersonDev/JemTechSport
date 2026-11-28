@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { VolumeX } from "lucide-react";
 
-const SEEN_KEY = "jt-splash-seen";
+/** Vale enquanto a página não recarrega: toda abertura do app mostra a animação. */
+let jaMostrou = false;
 const MAX_MS = 6500;
 
 /** Abertura com a logo 3D animada (vídeo + som). Uma vez por sessão; toque pra pular. */
@@ -18,17 +19,11 @@ export function SplashScreen() {
   };
 
   useEffect(() => {
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(SEEN_KEY) === "1";
-      sessionStorage.setItem(SEEN_KEY, "1");
-    } catch {
-      /* sem storage: mostra mesmo assim */
-    }
-    if (seen) {
+    if (jaMostrou) {
       setVisible(false);
       return;
     }
+    jaMostrou = true;
     let objUrl: string | null = null;
     let cancelled = false;
     const timer = setTimeout(close, MAX_MS);
